@@ -608,7 +608,7 @@ function lanterna(dt) {
   if (eu.pilha < 18 && Math.sin(J.t * 3.1) * Math.sin(J.t * 7.7) > 0.88) k *= 0.35;
   if (fuga && J.estado === 'jogo' && Math.sin(J.t * 2.3) * Math.sin(J.t * 5.9) > 0.8) k *= 0.32;
   eu.lk += (k - eu.lk) * (1 - Math.exp(-dt * 45));
-  return eu.lk;
+  return 15 * eu.lk;
 }
 
 function camera(dt) {

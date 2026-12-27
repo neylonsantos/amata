@@ -98,13 +98,12 @@ function buildVultoMesh() {
   faceVoid.position.set(0, -0.02, 0.14);
   headGroup.add(faceVoid);
 
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xb19a7b, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-  const eyes = new THREE.Group();
+  const eyeMat = material({ tinta: [0.78, 0.68, 0.52], rug: 0.12 });
   const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
   const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), eyeMat);
   eyeL.position.set(-0.075, 0.02, 0.33);
   eyeR.position.set(0.075, 0.02, 0.33);
-  eyes.add(eyeL, eyeR);
+  headGroup.add(eyeL, eyeR);
   rig.add(headGroup);
 
   function makeArm(side) {
@@ -138,7 +137,7 @@ function buildVultoMesh() {
   const armR = makeArm(1);
   rig.add(armL.shoulder, armR.shoulder);
 
-  return { root, rig, headGroup, eyes, armL, armR };
+  return { root, rig, headGroup, armL, armR };
 }
 
 function percebe(v, jogador) {
@@ -201,11 +200,10 @@ function distCabana(x, z) {
   return Math.hypot(x - CABANA.x, z - CABANA.z);
 }
 
-export function createVulto(scene, brilho) {
+export function createVulto(scene) {
   const built = buildVultoMesh();
   const mesh = built.root;
   scene.add(mesh);
-  if (brilho) brilho.add(built.eyes);
 
   const v = {
     x: 28,
@@ -326,13 +324,6 @@ export function createVulto(scene, brilho) {
     mesh.rotation.y = v.ang;
     const danger = v.state === 'cacando' ? clamp(1 - (v.dist - 2.2) / 14, 0, 1) : 0;
     animar(nowSec, danger);
-    if (brilho) {
-      mesh.updateMatrixWorld(true);
-      built.headGroup.getWorldPosition(built.eyes.position);
-      built.headGroup.getWorldQuaternion(built.eyes.quaternion);
-      built.headGroup.getWorldScale(built.eyes.scale);
-      built.eyes.visible = mesh.visible;
-    }
   }
 
   function reset() {

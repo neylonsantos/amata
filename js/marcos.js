@@ -90,8 +90,8 @@ export async function buildMarcos(cena, brilho, mata) {
   for (const x of [-W + 0.2, W - 0.2]) B.addObstacle(C.x + x, C.doorZ, 0.35);
 
   // Superfície ondulada com normais animadas no G-buffer.
-  const agua = material({ tinta: [0.025, 0.075, 0.07], rug: 0.08, lados: 1, corpo: `float onda=texture(ruido3,vec3(vW.xz*.23,T*.025)).r;float onda2=texture(ruido3,vec3(vW.zx*.45,-T*.035)).r;N=normalize(N+vec3((onda-.5)*.12,0.,(onda2-.5)*.12));k*=.85+.3*onda;` });
-  const lago = new T.Mesh(new T.CircleGeometry(B.POND.r, 96).rotateX(-Math.PI / 2), agua);
+  const agua = material({ tinta: [0.018, 0.048, 0.052], rug: 0.06, lados: 1, corpo: `float o1=texture(ruido3,vec3(vW.xz*.18+vec2(T*.018,T*.011),T*.02)).r,o2=texture(ruido3,vec3(vW.zx*.38-vec2(T*.022,T*.015),T*.03+.4)).r;N=normalize(N+vec3((o1-.5)*.14+(o2-.5)*.08,0.,(o2-.5)*.14-(o1-.5)*.08));r=mix(.04,.14,o2);k*=.82+.32*o1;` });
+  const lago = new T.Mesh(new T.CircleGeometry(B.POND.r + 2.4, 96).rotateX(-Math.PI / 2), agua);
   lago.position.set(B.POND.x, B.POND.waterY, B.POND.z); cena.add(lago);
 
   const positions = [], normals = [], uv = [], indices = [], n = 120;

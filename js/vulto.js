@@ -6,9 +6,9 @@ const getHeight = B.altura, naCabana = (x, z) => Math.hypot(x - CABANA.x, z - CA
 const seedRand = B.sorte, resolveCollision = B.colide;
 
 const CATCH_DIST = 1.85;
-const INVESTIGA_MAX = 4.5;
+const INVESTIGA_MAX = 7.2;
 const RECUO_COOLDOWN = 4;
-const CABANA_CAMP_MAX = 3.5;
+const CABANA_CAMP_MAX = 4.5;
 
 const PATROL_WAYPOINTS = [
   { x: -34, z: -22 },
@@ -238,7 +238,7 @@ export function createVulto(scene, brilho) {
   }
 
   function wpOk(x, z, jogador, { longeJogador = 0, longeCabana = 0, prefZNorte = false } = {}) {
-    if (noLago(x, z, 2.2)) return false;
+    if (noLago(x, z, 2.2) || B.naCasa(x, z)) return false;
     if (naCabana(x, z)) return false;
     if (x < B.CERCA.x0 + 3 || x > B.CERCA.x1 - 3 || z < B.CERCA.z0 + 3 || z > B.CERCA.z1 - 3) return false;
     if (longeJogador > 0 && Math.hypot(x - jogador.x, z - jogador.z) < longeJogador) return false;
@@ -247,66 +247,29 @@ export function createVulto(scene, brilho) {
     return true;
   }
 
-  function escolheWaypointPatrulha(jogador) {
-    const start = (v.wpHint + (v.Rand() * PATROL_WAYPOINTS.length) | 0) % PATROL_WAYPOINTS.length;
-    for (let n = 0; n < PATROL_WAYPOINTS.length; n++) {
-      const wp = PATROL_WAYPOINTS[(start + n) % PATROL_WAYPOINTS.length];
-      const jitterX = wp.x + (v.Rand() - 0.5) * 6;
-      const jitterZ = wp.z + (v.Rand() - 0.5) * 6;
-      if (wpOk(jitterX, jitterZ, jogador, { longeJogador: 14, longeCabana: 10 })) {
-        v.rota = { x: jitterX, z: jitterZ };
-        v.dura = 20 + v.Rand() * 10;
-        v.wpHint = (start + n + 1) % PATROL_WAYPOINTS.length;
-        return;
-      }
-    }
-    for (let i = 0; i < 16; i++) {
+  function pontoAnel(jogador, minimo, maximo, foraVisao = false) {
+    for (let i = 0; i < 80; i++) {
       const ang = v.Rand() * Math.PI * 2;
-      const dist = 14 + v.Rand() * 26;
-      const x = Math.cos(ang) * dist;
-      const z = Math.sin(ang) * dist;
-      if (wpOk(x, z, jogador, { longeJogador: 12, longeCabana: 12 })) {
-        v.rota = { x, z };
-        v.dura = 18 + v.Rand() * 8;
-        return;
-      }
+      const dist = minimo + v.Rand() * (maximo - minimo);
+      const x = jogador.x + Math.cos(ang) * dist;
+      const z = jogador.z + Math.sin(ang) * dist;
+      const dot = ((x - jogador.x) * (jogador.dirX ?? 0) + (z - jogador.z) * (jogador.dirZ ?? -1)) / dist;
+      if (wpOk(x, z, jogador) && (!foraVisao || dot < -0.2)) return { x, z };
     }
-    v.rota = { x: -24, z: -18 };
-    v.dura = 15;
+    return null;
+  }
+
+  function escolheWaypointPatrulha(jogador) {
+    const n = v.itensColetados;
+    const minimo = n < 3 ? 20 : n < 5 ? 15 : 11;
+    const maximo = n < 3 ? 34 : n < 5 ? 26 : 21;
+    v.rota = pontoAnel(jogador, minimo, maximo) || { x: v.x, z: v.z };
+    v.dura = 20 + v.Rand() * 10;
   }
 
   function escolheWaypointRecuo(jogador) {
-    for (let i = 0; i < 24; i++) {
-      const wp = PATROL_WAYPOINTS[(v.wpHint + i) % PATROL_WAYPOINTS.length];
-      const x = wp.x + (v.Rand() - 0.5) * 10;
-      const z = wp.z + (v.Rand() - 0.5) * 10;
-      if (
-        wpOk(x, z, jogador, {
-          longeJogador: 28,
-          longeCabana: 28,
-          prefZNorte: true,
-        })
-      ) {
-        v.rota = { x, z };
-        v.dura = 22;
-        v.wpHint = (v.wpHint + i + 2) % PATROL_WAYPOINTS.length;
-        return;
-      }
-    }
-    for (let i = 0; i < 20; i++) {
-      const ang = v.Rand() * Math.PI * 2;
-      const dist = 30 + v.Rand() * 18;
-      const x = jogador.x + Math.cos(ang) * dist;
-      const z = jogador.z + Math.sin(ang) * dist;
-      if (z > 8) continue;
-      if (wpOk(x, z, jogador, { longeJogador: 28, longeCabana: 28, prefZNorte: true })) {
-        v.rota = { x, z };
-        v.dura = 20;
-        return;
-      }
-    }
-    v.rota = { x: -32, z: -24 };
-    v.dura = 18;
+    v.rota = pontoAnel(jogador, 24, 30) || pontoAnel(jogador, 30, 40) || { x: v.x, z: v.z };
+    v.dura = 22;
   }
 
   function move(alvoX, alvoZ, speed, dt) {
@@ -373,8 +336,9 @@ export function createVulto(scene, brilho) {
   }
 
   function reset() {
-    v.x = 28;
-    v.z = -34;
+    const inicio = pontoAnel(B.START, 26, 32);
+    v.x = inicio?.x ?? B.START.x;
+    v.z = inicio?.z ?? B.START.z;
     v.ang = v.Rand() * Math.PI * 2;
     v.viu = 0;
     v.state = 'patrulha';
@@ -387,12 +351,31 @@ export function createVulto(scene, brilho) {
     v.investigaT = 0;
     v.recuoTimer = 0;
     v.cabanaCampT = 0;
+    v.buscaT = 0;
+    v.buscaPonto = null;
+    v.luzT = 0;
+    v.longeT = 0;
+    v.repos = null;
+    v.fase = 0;
     syncMesh(0);
+  }
+
+  function ouvir(x, z, alcance) {
+    if (v.fuga || Math.hypot(x - v.x, z - v.z) > alcance * (1 + v.itensColetados * 0.08)) return;
+    v.ux = x;
+    v.uz = z;
+    v.ang = Math.atan2(x - v.x, z - v.z);
+    v.viu = clamp(v.viu + 0.35 + v.Rand() * 0.2, 0, 1.15);
+    if (v.state !== 'cacando') v.state = 'desconfiado';
+    v.investigaT = 0;
+    v.buscaT = 0;
+    v.buscaPonto = null;
+    v.espera = 0;
   }
 
   function setFuga(on) {
     v.fuga = !!on;
-    if (v.fuga && v.state === 'patrulha') {
+    if (v.fuga && v.state !== 'cacando') {
       v.state = 'cacando';
       v.viu = Math.max(v.viu, 0.9);
     }
@@ -400,12 +383,28 @@ export function createVulto(scene, brilho) {
 
   function update(dt, nowSec, jogador, cb) {
     cb = cb || {};
+    if (v.repos) {
+      const dx = v.x - jogador.x, dz = v.z - jogador.z;
+      const dot = (dx * (jogador.dirX ?? 0) + dz * (jogador.dirZ ?? -1)) / (Math.hypot(dx, dz) || 1);
+      if (dot >= -0.2 || v.state !== 'patrulha') v.repos = null;
+      else {
+        const t = 1 - Math.exp(-dt * 1.6);
+        const x = v.x + (v.repos.x - v.x) * t;
+        const z = v.z + (v.repos.z - v.z) * t;
+        if (wpOk(x, z, jogador)) { v.x = x; v.z = z; }
+        else v.repos = null;
+        if (v.repos && Math.hypot(v.x - v.repos.x, v.z - v.repos.z) < 0.5) v.repos = null;
+      }
+    }
+    const faseAnterior = v.fase;
     const k = percebe(v, jogador);
 
     if (k > 0.1) {
       v.ux = jogador.x;
       v.uz = jogador.z;
       v.investigaT = 0;
+      v.buscaT = 0;
+      v.buscaPonto = null;
     }
 
     v.dist = Math.hypot(jogador.x - v.x, jogador.z - v.z);
@@ -444,20 +443,9 @@ export function createVulto(scene, brilho) {
       v.state = 'desconfiado';
       v.investigaT = 0;
       if (cb.onSuspect) cb.onSuspect();
-    } else if (v.state === 'desconfiado' && v.viu < 0.06) {
-      v.state = 'patrulha';
-      v.rota = null;
     }
 
-    if (v.state === 'desconfiado') {
-      if (k < 0.08) v.investigaT += dt;
-      else v.investigaT = 0;
-      if (v.investigaT >= INVESTIGA_MAX) {
-        desiste(jogador, cb, true);
-      }
-    }
-
-    if (v.state === 'cacando' && v.viu < 0.32 && k < 0.06) {
+    if (!v.fuga && v.state === 'cacando' && v.viu < 0.32 && k < 0.06) {
       desiste(jogador, cb, true);
     }
 
@@ -466,10 +454,12 @@ export function createVulto(scene, brilho) {
     }
 
     if (v.state === 'cacando') {
-      const alvoX = jogador.x;
-      const alvoZ = jogador.z;
+      const velocidade = Math.hypot(jogador.vx ?? 0, jogador.vz ?? 0);
+      const adiante = v.dist > 3.5 && velocidade > 0.1 ? 1.6 + 1.0 * clamp(v.dist / 20, 0, 1) : 0;
+      const alvoX = jogador.x + (velocidade ? (jogador.vx ?? 0) / velocidade * adiante : 0);
+      const alvoZ = jogador.z + (velocidade ? (jogador.vz ?? 0) / velocidade * adiante : 0);
       const pressa = clamp(1 - (v.dist - 4) / 20, 0, 1);
-      const huntSpeed = v.fuga ? 4.3 + 1.7 * pressa : 3.0 + v.itensColetados * 0.16;
+      const huntSpeed = v.fuga ? 4.7 + 0.6 * pressa : 3.70 + v.itensColetados * 0.14;
       if (!naCabana(jogador.x, jogador.z)) {
         move(alvoX, alvoZ, huntSpeed, dt);
       } else if (v.fuga) {
@@ -480,35 +470,63 @@ export function createVulto(scene, brilho) {
       if (v.dist < CATCH_DIST && !naCabana(jogador.x, jogador.z) && cb.onCatch) {
         cb.onCatch();
       }
-    } else if (v.espera > 0) {
-      v.espera -= dt;
-      v.vel *= Math.exp(-dt * 5);
-      v.ang0 = v.ang0 ?? v.ang;
-      const alvoAng =
-        v.state === 'desconfiado'
-          ? Math.atan2(v.ux - v.x, v.uz - v.z)
-          : v.ang0 + Math.sin(nowSec * 0.5 + v.fase) * 0.9;
-      v.ang = giro(v.ang, alvoAng, 1 - Math.exp(-dt * 3));
+    } else if (v.state === 'espreita') {
+      v.vel = 0;
+      v.ang = giro(v.ang, Math.atan2(jogador.x - v.x, jogador.z - v.z), 1 - Math.exp(-dt * 3));
+      const dot = ((v.x - jogador.x) * (jogador.dirX ?? 0) + (v.z - jogador.z) * (jogador.dirZ ?? -1)) / (v.dist || 1);
+      v.luzT = jogador.luz && dot > 0.88 ? v.luzT + dt : 0;
+      if (v.luzT > 0.85) {
+        v.state = 'cacando';
+        v.viu = 1.12;
+        if (cb.onSpotted) cb.onSpotted();
+      } else if ((v.espera -= dt) <= 0) {
+        v.state = 'patrulha';
+        v.rota = null;
+      }
     } else if (v.state === 'desconfiado') {
-      const chegou = Math.hypot(v.ux - v.x, v.uz - v.z) < 1.5;
-      if (chegou) {
-        v.espera = 1.2 + v.Rand() * 1.6;
-        v.viu = Math.min(v.viu, 0.22);
-        v.ux += (v.Rand() - 0.5) * 5;
-        v.uz += (v.Rand() - 0.5) * 5;
+      if (!v.buscaPonto && Math.hypot(v.ux - v.x, v.uz - v.z) < 1.5) {
+        v.buscaT = 0.001;
+        v.buscaPonto = { x: v.ux, z: v.uz };
+      }
+      if (v.buscaPonto) {
+        v.buscaT += dt;
+        if (v.buscaT >= INVESTIGA_MAX) {
+          desiste(jogador, cb, false);
+        } else {
+          const etapa = Math.min(2, Math.floor(v.buscaT / (INVESTIGA_MAX / 3)));
+          const ang = v.buscaAng + etapa * 1.1;
+          const raio = 4 + etapa * 1.5;
+          move(v.buscaPonto.x + Math.cos(ang) * raio, v.buscaPonto.z + Math.sin(ang) * raio, 2.3 + v.itensColetados * 0.12, dt);
+        }
       } else {
-        move(v.ux, v.uz, 1.28, dt);
+        v.investigaT += dt;
+        if (v.investigaT > 25) desiste(jogador, cb, false);
+        else {
+          v.buscaAng = Math.atan2(v.z - v.uz, v.x - v.ux);
+          move(v.ux, v.uz, 2.3 + v.itensColetados * 0.12, dt);
+        }
       }
     } else {
       if (!v.rota || Math.hypot(v.rota.x - v.x, v.rota.z - v.z) < 1.4 || (v.dura -= dt) < 0) {
-        if (v.rota && v.recuoTimer <= 0 && v.Rand() < 0.45) {
-          v.espera = 1.2 + v.Rand() * 2.8;
-          v.ang0 = v.ang;
-        }
         escolheWaypointPatrulha(jogador);
       }
-      const patrulhaSpeed = v.recuoTimer > 0 ? 1.55 : 0.88;
-      move(v.rota.x, v.rota.z, patrulhaSpeed, dt);
+      if (!v.fuga && v.recuoTimer <= 0 && v.dist >= 11 && v.dist <= 22 && v.Rand() < dt * 0.035) {
+        v.state = 'espreita';
+        v.espera = 3 + v.Rand() * 2;
+        v.luzT = 0;
+      } else move(v.rota.x, v.rota.z, 1.55 + v.itensColetados * 0.10, dt);
+    }
+
+    const dotVisao = ((v.x - jogador.x) * (jogador.dirX ?? 0) + (v.z - jogador.z) * (jogador.dirZ ?? -1)) / (v.dist || 1);
+    v.longeT = !v.fuga && v.state === 'patrulha' && v.dist > 46 && dotVisao < -0.2 ? v.longeT + dt : 0;
+    if (v.longeT > 10) {
+      const destino = pontoAnel(jogador, 28, 34, true);
+      if (destino) {
+        v.repos = destino;
+        v.rota = null;
+        v.vel = 0;
+      }
+      v.longeT = 0;
     }
 
     if (v.fuga) {
@@ -529,6 +547,9 @@ export function createVulto(scene, brilho) {
       }
     }
 
+    if (v.dist < 34 && cb.onStep) {
+      for (let passo = Math.floor(faseAnterior * 2); passo < Math.floor(v.fase * 2); passo++) cb.onStep(v.x, v.z, v.state === 'cacando');
+    }
     syncMesh(nowSec);
   }
 
@@ -550,6 +571,7 @@ export function createVulto(scene, brilho) {
     },
     reset,
     setFuga,
+    ouvir,
     update,
   };
 }

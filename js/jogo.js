@@ -458,6 +458,7 @@ function interagePortaOuItem() {
   } else if (portaPerto()) {
     marcos.togglePorta();
     som.toca('range');
+    vulto.ouvir(CABANA.doorX, CABANA.doorZ, 24);
   } else if (pertoItem) coletaItem();
 }
 
@@ -473,6 +474,7 @@ function coletaItem() {
     aviso('Pilhas recuperadas — lanterna recarregada', 4);
   }
   vulto.itensColetados = coletados.length;
+  vulto.ouvir(item.x, item.z, 20 + coletados.length * 2);
   atualizaConta();
   mostraToastItem(item);
   if (coletados.length >= TOTAL_ITENS && !fuga) {
@@ -492,6 +494,10 @@ function estadoMeu() {
     x: eu.x,
     z: eu.z,
     ang: eu.a,
+    vx: eu.vx,
+    vz: eu.vz,
+    dirX: -Math.sin(eu.a),
+    dirZ: -Math.cos(eu.a),
     luz: eu.luz && eu.lk > 0.2,
     barulho: eu.barulho,
     claro: eu.claro,
@@ -552,6 +558,7 @@ function anda(dt) {
         }, 9000);
         if (!eu.baixo || Math.random() < 0.35) {
           amb.quebra(eu.baixo ? 0.35 : 0.8);
+          vulto.ouvir(eu.x, eu.z, 30);
           eu.estalo = J.t;
           if (!etapas.g1) {
             etapas.g1 = 1;
@@ -818,6 +825,10 @@ function checaVitoria() {
 }
 
 const vultoCb = {
+  onStep: (x, z, correndo) => som.toca(correndo ? 'correr' : 'passo', {
+    taxa: 0.68 + Math.random() * 0.1,
+    p: { x, y: getHeight(x, z) + 0.6, z, perto: 4.5, cai: 1.15 },
+  }),
   onSuspect: () => aviso('Algo se moveu entre as árvores…', 4),
   onSpotted: () => {
     golpe = 1;

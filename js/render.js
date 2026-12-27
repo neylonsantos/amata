@@ -171,18 +171,26 @@ const luzFS=CAB+MUNDO+`
 vec3 brilha(vec3 N,vec3 V,vec3 l,vec3 a,float r,float t){float n=dot(N,l),d=max(n,0.)*(1.-.4*t)+t*max(-n*.75+.1,0.);vec3 H=normalize(l+V);float nh=max(dot(N,H),0.),nv=max(dot(N,V),.05),r2=r*r;r2*=r2;float q=nh*nh*(r2-1.)+1.,D=r2/(3.1416*q*q+1e-5),F=.04*clamp(dot(a,vec3(.33))*26.,.10,1.)+.96*clamp(dot(a,vec3(.33))*40.,.06,1.)*pow(1.-max(dot(H,V),0.),5.);return a*d*.3183+max(n,0.)*D*F*.25/max(mix(nv,1.,r)*mix(max(n,.05),1.,r),.08);}
 float encosta(vec3 W,vec3 l,float j,float alc){float D0=distance(W,olho);for(int i=0;i<9;i++){float k=(float(i)+j)/9.;vec3 p=W+l*alc*k*k;vec4 q=VP*vec4(p,1.);vec2 s=q.xy/q.w*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)break;float z=texture(Z,s).r;vec3 w=lugar(s,z);float a=distance(p,olho)-distance(w,olho);if(a>.004+.0022*D0&&a<.3)return 0.;}return 1.;}
 void main(){float z=texture(Z,u).r;vec4 a=texture(G0,u),b=texture(G1,u);a.rgb*=a.rgb;vec3 N=normalize(b.xyz*2.-1.),W=lugar(u,z),V=olho-W;float D=length(V);V/=D;float j=ign(gl_FragCoord.xy);vec3 c=vec3(0.);
- if(z<1.){float ao=texture(AO,u).r,gen=step(abs(a.a-.30),.012);   // gen: pano de gente
+ if(z<1.){float ao=texture(AO,u).r,gen=step(abs(a.a-.30),.012),eAgua=step(abs(a.a - 0.72), 0.02),trAgua=a.a*(1.-eAgua);   // gen: pano de gente
   c+=a.rgb*ceu*(.55+.45*N.y)*ao;
   {vec2 h=u*tr-.5,f=fract(h);h=(floor(h)+.5)/tr;vec3 s=vec3(0.),d=vec3(0.);float p=1e-5;for(int i=0;i<4;i++){vec2 k=vec2(i&1,i>>1),q=h+k/tr;float e=distance(lugar(q,texture(Z,q).r),olho);vec2 w=mix(1.-f,f,k);float m=(w.x*w.y+.003)*exp(-min(abs(e-D)/D*18.,12.));s+=texture(RB,q).rgb*m;d+=texture(RD,q).rgb*m;p+=m;}s/=p;d/=p;
-   float R=min(length(d),1.);c+=a.rgb*s*(.42*(1.-R)+max(dot(N,d),0.)+a.a*.35*max(-dot(N,d),0.))*ao*(1.+gen*1.9);}
+   float R=min(length(d),1.);c+=a.rgb*s*(.42*(1.-R)+max(dot(N,d),0.)+trAgua*.35*max(-dot(N,d),0.))*ao*(1.+gen*1.9);}
   c+=a.rgb*vec3(.80,.95,1.15)*vista*(.25+.75*max(dot(N,V),0.))*ao*smoothstep(6.5,.8,D);
-  float man=texture(ruido3,vec3((W.xz-luaD.xz/luaD.y*W.y)*.045,.3)).r;man=smoothstep(.52,.72,man+.12*(texture(ruido3,vec3((W.xz-luaD.xz/luaD.y*W.y)*.21,.7)).r-.5));c+=brilha(N,V,luaD,a.rgb,b.a,a.a)*lua*man*ao;
+  float man=texture(ruido3,vec3((W.xz-luaD.xz/luaD.y*W.y)*.045,.3)).r;man=smoothstep(.52,.72,man+.12*(texture(ruido3,vec3((W.xz-luaD.xz/luaD.y*W.y)*.21,.7)).r-.5));c+=brilha(N,V,luaD,a.rgb,b.a,trAgua)*lua*man*ao;
+  if(eAgua>.5){vec3 R=reflect(-V,N);float F=.02+.98*pow(1.-max(dot(N,V),0.),5.);
+   float copa=texture(ruido3,vec3(R.xz*2.3+W.xz*.025,.42)).r;
+   float frestas=smoothstep(.42,.67,copa+.22*R.y);
+   vec3 reflexo=mix(ceu*vec3(.10,.15,.14),ceu*vec3(.75,.90,1.15),frestas);
+   c+=reflexo*(.16+.84*F)*ao;
+   vec3 H=normalize(luaD+V);float brilhoLua=pow(max(dot(N,H),0.),320.);
+   c+=lua*vec3(.85,.92,1.0)*brilhoLua*man*(.35+2.5*F)*ao;
+  }
   if(lant>0.){vec3 l=lp-W;float d=length(l);l/=d;float f=facho(dot(-l,ld));if(f>0.){vec4 q=LVP*vec4(W+N*(.012+.006*d),1.);q.xyz=q.xyz/q.w*.5+.5;float s=0.;float g=j*6.283;for(int i=0;i<5;i++){float t=g+float(i)*2.4;s+=texture(S,vec3(q.xy+vec2(cos(t),sin(t))*sqrt(float(i)+.5)*.00075,q.z-.00002));}if(s>0.&&D<7.)s*=encosta(W+N*.004,l,j,.05+.035*D);
-   c+=brilha(N,V,l,a.rgb,b.a,a.a)*vec3(1.,.965,.90)*lant*f*s*.2*mix(.55,1.,ao)*1.30/(d*d+2.1);}}
+   c+=brilha(N,V,l,a.rgb,b.a,trAgua)*vec3(1.,.965,.90)*lant*f*s*.2*mix(.55,1.,ao)*1.30/(d*d+2.1);if(eAgua>.5){float esp=pow(max(dot(N,normalize(l+V)),0.),260.);c+=vec3(1.,.965,.90)*esp*lant*f*s*8./(d*d+2.1);}}}
   for(int i=0;i<nL;i++){vec3 l=L[i].xyz-W;float d=length(l);if(d>L[i].w)continue;l/=d;float k=C[i].r/(d*d+.35)*smoothstep(L[i].w,L[i].w*.6,d);if(k<.0004)continue;float s=vara(i,W,j,.012);if(s<=0.)continue;vec3 fo=C[i]/(d*d+.95)*smoothstep(L[i].w,L[i].w*.6,d);
    // a borda do pano acende: o fio solto pega o fogo que vem de tras
    if(gen>0.){float nv=1.-max(dot(N,V),0.);nv*=nv;c+=a.rgb*fo*s*gen*nv*mix(nv*.5,.42+1.0*nv,smoothstep(1.2,5.,D))*smoothstep(-.95,.25,dot(N,l));}
-   if(i<2&&D<26.)s*=encosta(W+N*.015,l,j,.55);c+=brilha(N,V,l,a.rgb,b.a,a.a)*fo*s*mix(.6,1.,ao);}
+   if(i<2&&D<26.)s*=encosta(W+N*.015,l,j,.55);c+=brilha(N,V,l,a.rgb,b.a,trAgua)*fo*s*mix(.6,1.,ao);if(eAgua>.5)c+=fo*s*pow(max(dot(N,normalize(l+V)),0.),220.)*5.;}
  }else c=ceu*.55*(.4+.6*smoothstep(-.1,.5,normalize(W-olho).y));
  // neblina feita em metade do tamanho: pega so de onde a distancia e parecida
  vec2 h=u*tm-.5,f=fract(h);h=(floor(h)+.5)/tm;float zz=D;vec4 n=vec4(0.);float p=1e-5;for(int i=0;i<4;i++){vec2 k=vec2(i&1,i>>1),q=h+k/tm;float e=z<1.?distance(lugar(q,texture(Z,q).r),olho):zz;vec2 w=mix(1.-f,f,k);float m=(w.x*w.y+.002)*exp(-min(abs(e-zz)/zz*14.,12.));n+=texture(NEB,q)*m;p+=m;}n/=p;

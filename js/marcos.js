@@ -89,10 +89,34 @@ export async function buildMarcos(cena, brilho, mata) {
   for (let x = -W; x <= W; x += 0.8) B.addObstacle(C.x + x, C.z + L, 0.35);
   for (const x of [-W + 0.2, W - 0.2]) B.addObstacle(C.x + x, C.doorZ, 0.35);
 
-  // Superfície ondulada com normais animadas no G-buffer.
-  const agua = material({ tinta: [0.018, 0.048, 0.052], rug: 0.06, lados: 1, corpo: `float o1=texture(ruido3,vec3(vW.xz*.18+vec2(T*.018,T*.011),T*.02)).r,o2=texture(ruido3,vec3(vW.zx*.38-vec2(T*.022,T*.015),T*.03+.4)).r;N=normalize(N+vec3((o1-.5)*.14+(o2-.5)*.08,0.,(o2-.5)*.14-(o1-.5)*.08));r=mix(.04,.14,o2);k*=.82+.32*o1;` });
-  const lago = new T.Mesh(new T.CircleGeometry(B.POND.r + 2.4, 96).rotateX(-Math.PI / 2), agua);
+  // Água: alturas de ondas em três escalas e gradiente espacial no G-buffer.
+  const agua = material({ tinta: [1, 1, 1], transl: 0.72, rug: 0.12, lados: 1,
+    uni: { _glsl: `float ondasAgua(vec2 p){
+      float a=texture(ruido3,vec3(p*.14+vec2(T*.009,T*.004),.21)).r;
+      float b=texture(ruido3,vec3(mat2(.80,-.60,.60,.80)*p*.42+vec2(-T*.017,T*.011),.56)).r;
+      float c=texture(ruido3,vec3(mat2(.45,.89,-.89,.45)*p*1.25+vec2(T*.034,-T*.023),.83)).r;
+      return .32*a+.13*b+.035*c;
+    }` },
+    corpo: `vec2 p=vW.xz;float e=.045;
+      vec2 grad=vec2(ondasAgua(p+vec2(e,0.))-ondasAgua(p-vec2(e,0.)),ondasAgua(p+vec2(0.,e))-ondasAgua(p-vec2(0.,e)))/(2.*e);
+      N=normalize(vec3(-grad.x,1.,-grad.y));
+      float margem=smoothstep(${(B.POND.r-3).toFixed(3)},${(B.POND.r+1).toFixed(3)},distance(p,vec2(${B.POND.x.toFixed(3)},${B.POND.z.toFixed(3)})));
+      float turva=texture(ruido3,vec3(p*.21,.37)).r;
+      k=mix(vec3(.009,.027,.035),vec3(.045,.066,.052)*( .8+.4*turva),margem);r=.12;` });
+  const lago = new T.Mesh(new T.CircleGeometry(B.POND.r + 2.8, 96).rotateX(-Math.PI / 2), agua);
   lago.position.set(B.POND.x, B.POND.waterY, B.POND.z); cena.add(lago);
+
+  // Pedras parcialmente imersas quebram a linha regular da margem.
+  const pedraAgua = material({ tinta: [0.12, 0.14, 0.12], rug: 0.88 });
+  const sortePedra = B.sorte(171), geoPedra = new T.IcosahedronGeometry(1, 1);
+  for (let i = 0; i < 14; i++) {
+    const ang = (i + sortePedra() * 0.6) * Math.PI * 2 / 14, dist = B.POND.r - 0.4 + sortePedra() * 1.1;
+    const x = B.POND.x + Math.cos(ang) * dist, z = B.POND.z + Math.sin(ang) * dist;
+    const pedra = new T.Mesh(geoPedra, pedraAgua), tam = 0.25 + sortePedra() * 0.38;
+    pedra.position.set(x, B.POND.waterY - tam * 0.25, z);
+    pedra.scale.set(tam * (1.1 + sortePedra() * 0.7), tam * 0.7, tam); pedra.rotation.y = sortePedra() * Math.PI;
+    cena.add(pedra);
+  }
 
   const positions = [], normals = [], uv = [], indices = [], n = 120;
   for (let i = 0; i <= n; i++) for (let j = 0; j <= 8; j++) {

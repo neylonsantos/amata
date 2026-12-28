@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as B from './base.js';
 import { material } from './render.js';
+import { imagem } from './carrega.js';
 const { ITEM_DEFS } = B;
 
 function posValida(x, z, list) {
@@ -12,61 +13,93 @@ function posValida(x, z, list) {
   return livre && B.normal(x, z)[1] > 0.85;
 }
 
-function createItemMesh(def, stumpMat) {
+function createItemMesh(def, mats) {
   const g = new THREE.Group();
-  const color = new THREE.Color(def.color);
-  const mat = material({ tinta: [color.r, color.g, color.b], rug: 0.30 });
-  let main;
-  switch (def.shape) {
-    case 'disc':
-      main = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 16), mat);
-      main.rotation.x = Math.PI / 2;
-      break;
-    case 'locket':
-      main = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 10, 20), mat);
-      main.rotation.x = Math.PI / 2;
-      break;
-    case 'book':
-      main = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 0.44), mat);
-      break;
-    case 'photo':
-      main = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.42), mat);
-      break;
-    case 'radio':
-      main = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.16), mat);
-      break;
-    case 'battery':
-      main = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 12), mat);
-      break;
-    case 'key':
-      main = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 8, 14), mat);
-      {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.06), mat);
-        blade.position.set(0.14, -0.08, 0);
-        g.add(blade);
-      }
-      break;
-    default:
-      main = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), mat);
-  }
+  const main = new THREE.Group();
   main.position.y = 0.35;
   g.add(main);
-
-  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.28, 8), stumpMat);
+  const add = (geo, mat, x = 0, y = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    main.add(mesh);
+    return mesh;
+  };
+  switch (def.shape) {
+    case 'key': {
+      const ring = add(new THREE.TorusGeometry(0.085, 0.023, 10, 24), mats.key, -0.12);
+      ring.rotation.x = Math.PI / 2;
+      add(new THREE.BoxGeometry(0.25, 0.035, 0.035), mats.key, 0.04);
+      add(new THREE.BoxGeometry(0.035, 0.035, 0.075), mats.key, 0.11, 0, 0.04);
+      add(new THREE.BoxGeometry(0.035, 0.035, 0.06), mats.key, 0.16, 0, 0.032);
+      break;
+    }
+    case 'disc': {
+      add(new THREE.CylinderGeometry(0.22, 0.22, 0.065, 32), mats.brass);
+      const face = add(new THREE.CircleGeometry(0.205, 32), mats.disc, 0, 0.034);
+      face.rotation.x = -Math.PI / 2;
+      break;
+    }
+    case 'book':
+      add(new THREE.BoxGeometry(0.35, 0.045, 0.43), mats.pages);
+      add(new THREE.BoxGeometry(0.36, 0.012, 0.44), mats.cover, 0, -0.029);
+      add(new THREE.BoxGeometry(0.36, 0.012, 0.44), mats.book, 0, 0.029);
+      break;
+    case 'photo': {
+      const photo = add(new THREE.BoxGeometry(0.34, 0.008, 0.42), mats.photo);
+      photo.rotation.x = -0.14;
+      break;
+    }
+    case 'radio':
+      add(new THREE.BoxGeometry(0.32, 0.42, 0.16), mats.radio);
+      add(new THREE.CylinderGeometry(0.008, 0.008, 0.27, 8), mats.metal, 0.105, 0.33);
+      break;
+    case 'battery':
+      add(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 24), mats.battery);
+      add(new THREE.CylinderGeometry(0.105, 0.105, 0.014, 24), mats.metal, 0, -0.187);
+      add(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 24), mats.metal, 0, 0.193);
+      break;
+    case 'locket': {
+      const body = add(new THREE.CylinderGeometry(0.16, 0.16, 0.035, 32), mats.metal);
+      body.scale.z = 1.25;
+      const face = add(new THREE.CircleGeometry(0.15, 32), mats.locket, 0, 0.019);
+      face.rotation.x = -Math.PI / 2;
+      face.scale.y = 1.25;
+      const ring = add(new THREE.TorusGeometry(0.035, 0.009, 8, 20), mats.metal, 0, 0, -0.23);
+      ring.rotation.x = Math.PI / 2;
+      break;
+    }
+    default:
+      add(new THREE.BoxGeometry(0.2, 0.2, 0.2), mats.metal);
+  }
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.28, 12), mats.stump);
   stump.position.y = 0.14;
   stump.castShadow = true;
   stump.receiveShadow = true;
   g.add(stump);
-
   return { group: g, mesh: main };
 }
 
-export function createItens(scene, brilho) {
+export async function createItens(scene, brilho) {
+  const names = ['tex/jolcham_oak_bark_01_cor', 'tex/jolcham_oak_bark_01_nor', 'tex/jolcham_oak_bark_01_rug',
+    'casa/rusty_metal_02_cor', 'casa/rusty_metal_02_nor', 'casa/rusty_metal_02_rug',
+    'itens/bussola', 'itens/diario', 'itens/foto', 'itens/radio', 'itens/pilhas', 'itens/medalhao'];
+  const textures = await Promise.all(names.map((name, i) => imagem('a/' + name + '.webp', ![1, 2, 4, 5].includes(i))));
+  const [bark, barkN, barkR, rust, rustN, rustR, disc, book, photo, radio, battery, locket] = textures;
+  const mats = {
+    stump: material({ mapa: bark, norm: barkN, rugo: barkR, rug: 0.92 }),
+    key: material({ mapa: rust, norm: rustN, rugo: rustR, rug: 0.45 }),
+    disc: material({ mapa: disc, rug: 0.25 }), book: material({ mapa: book, rug: 0.78 }),
+    photo: material({ mapa: photo, rug: 0.42, lados: 1 }), radio: material({ mapa: radio, rug: 0.48 }),
+    battery: material({ mapa: battery, rug: 0.35 }), locket: material({ mapa: locket, rug: 0.22 }),
+    brass: material({ tinta: [0.48, 0.34, 0.14], rug: 0.3 }),
+    metal: material({ tinta: [0.45, 0.44, 0.4], rug: 0.35 }),
+    pages: material({ tinta: [0.72, 0.65, 0.48], rug: 0.9 }),
+    cover: material({ tinta: [0.23, 0.17, 0.1], rug: 0.78 }),
+  };
   const root = new THREE.Group();
   scene.add(root);
-
-  const stumpColor = new THREE.Color(0x3d2e22);
-  const stumpMat = material({ tinta: [stumpColor.r, stumpColor.g, stumpColor.b], rug: 0.92 });
   let list = [];
   let Rand = B.sorte(4401);
 
@@ -90,7 +123,7 @@ export function createItens(scene, brilho) {
       }
       if (x == null) throw new Error('Não há posição livre para todos os itens');
       const y = B.altura(x, z);
-      const built = createItemMesh(def, stumpMat);
+      const built = createItemMesh(def, mats);
       built.group.position.set(x, y, z);
       root.add(built.group);
 

@@ -150,35 +150,52 @@ function percebe(v, jogador) {
   const baixo = !!jogador.baixo;
   const moita = !!jogador.moita;
   const correndo = !!jogador.correndo;
+  const movendo = Math.hypot(jogador.vx || 0, jogador.vz || 0) > 0.22;
   const claro = jogador.claro ?? 0;
   const escondido = !luz && baixo && moita;
   const barulho = jogador.barulho ?? 6;
   const barulhoAlto = correndo || barulho > 10;
+  const itensEscala = 1 + (v.itensColetados || 0) * 0.12;
 
-  if (barulhoAlto && d < barulho) {
-    k += 1.05 * (1 - d / barulho) + 0.12;
-  } else if (barulho > 8 && d < barulho * 0.45) {
-    k += 0.42 * (1 - d / (barulho * 0.45));
+  if (barulhoAlto && d < barulho * itensEscala) {
+    k += 1.15 * (1 - d / (barulho * itensEscala)) + 0.16;
+  } else if (barulho > 6 && d < barulho * 0.75 * itensEscala) {
+    k += 0.55 * (1 - d / (barulho * 0.75 * itensEscala));
+  } else if (movendo && d < 6.5 * itensEscala) {
+    k += 0.42 * (1 - d / (6.5 * itensEscala));
   }
 
   const olha = (Math.sin(v.ang) * dx + Math.cos(v.ang) * dz) / d;
-  const cone = olha > -0.15 ? 1 : olha > -0.6 ? 0.32 : 0;
+  const cone = olha > -0.2 ? 1 : olha > -0.65 ? 0.38 : 0;
 
-  let r = luz ? (baixo ? 15 : 23) : (baixo ? 2.4 : 4.8) * (correndo ? 1.55 : 1);
-  r *= 1 + 1.35 * claro;
-  if (escondido) r *= 0.4;
-  if (v.state === 'cacando') r = Math.max(r * 1.45, 10);
-  if (v.fuga) r = Math.max(r * 1.9, 14);
+  let r;
+  if (luz) {
+    r = baixo ? 16 : 25;
+  } else if (escondido && !movendo) {
+    r = 3.8;
+  } else if (baixo) {
+    r = movendo ? 7.8 : 5.8;
+  } else {
+    r = correndo ? 14.5 : 9.8;
+  }
+  r *= itensEscala * (1 + 1.2 * claro);
+  if (escondido && movendo) r *= 0.75;
+  if (v.state === 'cacando') r = Math.max(r * 1.45, 11);
+  if (v.fuga) r = Math.max(r * 1.9, 15);
 
   if (cone && d < r) {
-    let vis = cone * (0.32 + 2.0 * (1 - d / r));
-    if (!luz && d > 3.2) vis *= 0.2;
-    if (escondido) vis *= 0.12;
+    let vis = cone * (0.38 + 2.1 * (1 - d / r));
+    if (!luz) {
+      if (escondido) vis *= movendo ? 0.48 : 0.28;
+      else vis *= movendo ? 0.78 : 0.56;
+    }
     k += vis;
   }
 
-  if (!escondido && d < 4 && (luz || correndo || !baixo)) {
-    k += 0.5 * (1 - d / 4);
+  // Sentido de proximidade / respiração no escuro (evita ficar colado invisível)
+  const proxR = escondido && !movendo ? 2.8 : 5.0 * itensEscala;
+  if (d < proxR) {
+    k += (escondido && !movendo ? 0.65 : 0.85) * (1 - d / proxR);
   }
 
   return k;
@@ -327,9 +344,9 @@ export function createVulto(scene) {
   }
 
   function reset() {
-    const inicio = pontoAnel(B.START, 26, 32);
-    v.x = inicio?.x ?? B.START.x;
-    v.z = inicio?.z ?? B.START.z;
+    const inicio = pontoAnel(B.START, 44, 56) || pontoAnel(B.START, 36, 44);
+    v.x = inicio?.x ?? B.START.x - 26;
+    v.z = inicio?.z ?? B.START.z - 42;
     v.ang = v.Rand() * Math.PI * 2;
     v.viu = 0;
     v.state = 'patrulha';
@@ -347,12 +364,13 @@ export function createVulto(scene) {
     v.luzT = 0;
     v.longeT = 0;
     v.repos = null;
+    v.calmaT = 18;
     v.fase = 0;
     syncMesh(0);
   }
 
   function ouvir(x, z, alcance) {
-    if (v.fuga || Math.hypot(x - v.x, z - v.z) > alcance * (1 + v.itensColetados * 0.08)) return;
+    if (v.fuga || v.calmaT > 0 || Math.hypot(x - v.x, z - v.z) > alcance * (1 + v.itensColetados * 0.08)) return;
     v.ux = x;
     v.uz = z;
     v.ang = Math.atan2(x - v.x, z - v.z);
@@ -374,6 +392,18 @@ export function createVulto(scene) {
 
   function update(dt, nowSec, jogador, cb) {
     cb = cb || {};
+    if (v.calmaT > 0) {
+      v.calmaT = v.itensColetados > 0 ? 0 : Math.max(0, v.calmaT - dt);
+      v.viu = 0;
+      v.state = 'patrulha';
+      v.dist = Math.hypot(jogador.x - v.x, jogador.z - v.z);
+      if (!v.rota || Math.hypot(v.rota.x - v.x, v.rota.z - v.z) < 2) {
+        v.rota = pontoAnel(B.START, 42, 56) || { x: -24, z: -18 };
+      }
+      move(v.rota.x, v.rota.z, 1.35, dt, cb);
+      syncMesh(nowSec);
+      return;
+    }
     if (v.repos) {
       const dx = v.x - jogador.x, dz = v.z - jogador.z;
       const dot = (dx * (jogador.dirX ?? 0) + dz * (jogador.dirZ ?? -1)) / (Math.hypot(dx, dz) || 1);

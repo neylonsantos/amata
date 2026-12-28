@@ -794,7 +794,7 @@ function vitoriaAnim(dt) {
   if (cenaFim > 2.8 && !etapas.fimTela) {
     etapas.fimTela = 1;
     $('fim-h').textContent = 'REFÚGIO ALCANÇADO';
-    $('fim-p').textContent = 'Daniel tranca a porta da Cabana Sul. Do lado de fora, os passos param junto à janela e depois somem na neblina. Na fita da câmera estão os sete registros de Helena, Marcos e Tadeu — e a prova de que a mata nunca devolve quem entra sem sair antes do amanhecer.';
+    $('fim-p').textContent = 'Daniel tranca a porta da Cabana Sul. Do lado de fora, os passos param junto à janela e depois somem na neblina. Na fita da câmera estão os sete registros de Helena, Marcos e Tadeu — e a prova de que a mata de Mogi das Cruzes nunca devolve quem entra sem sair antes do amanhecer.';
     $('fim-n').textContent = `OBJETOS // ${coletados.length}/${TOTAL_ITENS}`;
     tela('fim');
   }
@@ -1184,7 +1184,7 @@ applySettings(settings);
         mat.needsUpdate = true;
       }
     });
-    itens = createItens(scene, brilho);
+    itens = await createItens(scene, brilho);
     vulto = createVulto(scene, brilho);
     applySettings(settings);
     clearInterval(bar);
